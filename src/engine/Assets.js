@@ -183,20 +183,25 @@ export class Assets {
       ...opts,
     };
     const asset = new ModelAsset(key, meta);
-    const plans = [];
-    if (entry && this.pack?.models?.[entry.id]) {
-      plans.push({ url: new URL(this.pack.models[entry.id], location.href).href, label: 'offline pack', name: entry.name });
-    }
     const errors = [];
-    for (const src of meta.src || []) {
-      try {
-        plans.push(...(await resolveSource(src, { sketchfabToken: this.sketchfabToken })));
-      } catch (err) {
-        errors.push(err.message);
+    const packed = entry && this.pack?.models?.[entry.id];
+    const sketchfabToken = this.sketchfabToken;
+    // Candidates in order: the offline pack, then each source's mirrors. Sources resolve
+    // lazily, so a model found in the pack never calls the Poly Haven or Sketchfab APIs.
+    async function* plans() {
+      if (packed) yield { url: new URL(packed, location.href).href, label: 'offline pack', name: entry.name };
+      for (const src of meta.src || []) {
+        let list = [];
+        try {
+          list = await resolveSource(src, { sketchfabToken });
+        } catch (err) {
+          errors.push(err.message);
+        }
+        yield* list;
       }
     }
 
-    for (const plan of plans) {
+    for await (const plan of plans()) {
       const rec = this.track(plan.url, meta.name, plan.label || hostLabel(plan.url), (meta.mb || 0) * 1e6);
       try {
         const { root, clips } = await this.parsePlan(plan, rec);
