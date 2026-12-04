@@ -118,8 +118,12 @@ export class CharacterAnimator {
     const a = this.actions[name] ?? null;
     if (a === this.current) return a;
     if (a) {
+      // a clip that is still fading out keeps its phase, so switching back does not restart the cycle
+      const keep = a.isRunning() && a.getEffectiveWeight() > 0.01 && name !== 'jump';
+      const t = a.time;
       a.enabled = true;
       a.reset().setEffectiveWeight(1).fadeIn(fade).play();
+      if (keep) a.time = t;
       if (name === 'jump') {
         a.setLoop(THREE.LoopOnce, 1);
         a.clampWhenFinished = true;
@@ -142,7 +146,12 @@ export class CharacterAnimator {
       else if (this.current) this.current.timeScale = 0;
       return;
     }
-    if (speed < 2.8 || !this.actions.run || this.actions.run === this.actions.walk) {
+    // smooth the measured speed and switch walk/run with hysteresis: kerbs and small bumps make the
+    // physics speed dip for a frame, which used to restart the clips over and over while sprinting
+    this.smoothSpeed = (this.smoothSpeed ?? speed) + (speed - (this.smoothSpeed ?? speed)) * 0.15;
+    speed = this.smoothSpeed;
+    const running = this.currentName === 'run' ? speed > 2.4 : speed > 3.2;
+    if (!running || !this.actions.run || this.actions.run === this.actions.walk) {
       const a = this.play('walk');
       if (a) a.timeScale = THREE.MathUtils.clamp(speed / this.walkRef, 0.4, 2.6);
     } else {
