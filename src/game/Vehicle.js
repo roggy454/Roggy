@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RAPIER, GROUP, groups, SOLID_QUERY } from '../engine/Physics.js';
 import { rigVehicle } from '../engine/VehicleRig.js';
+import { cloneFinish } from '../engine/CarFinish.js';
 
 const _q = new THREE.Quaternion();
 const _v = new THREE.Vector3();
@@ -22,6 +23,11 @@ function glowTexture() {
   glowTex = new THREE.CanvasTexture(c);
   glowTex.colorSpace = THREE.SRGBColorSpace;
   return glowTex;
+}
+
+/** Light a car's own lamp materials (CarFinish): each has its own gain. */
+function lightLamps(list, v) {
+  for (const m of list) m.emissiveIntensity = v * (m.userData.lampGain ?? 1);
 }
 
 const SUSPENSION = { rest: 0.3, stiffness: 38, compression: 2.6, relaxation: 3.4, travel: 0.25, friction: 1.55 };
@@ -69,7 +75,7 @@ export class Vehicle {
         const out = mats.map((m) => {
           if (!rig.paint.includes(m.uuid)) return m;
           if (!swap.has(m.uuid)) {
-            const c = m.clone();
+            const c = cloneFinish(m);
             c.color = new THREE.Color(this.color);
             if (c.map && c.color) c.map = null; // solid paint
             swap.set(m.uuid, c);
@@ -79,6 +85,25 @@ export class Vehicle {
         o.material = Array.isArray(o.material) ? out : out[0];
       });
       this.paintMats = [...swap.values()];
+    }
+
+    // own lamp materials, so every car lights up and brakes on its own
+    if (rig.lamps) {
+      const kind = new Map();
+      for (const k of ['head', 'tail', 'brake']) for (const u of rig.lamps[k]) kind.set(u, k);
+      const swap = new Map();
+      this.lamps = { head: [], tail: [], brake: [] };
+      visual.traverse((o) => {
+        if (!o.isMesh || Array.isArray(o.material)) return;
+        const k = kind.get(o.material.uuid);
+        if (!k) return;
+        if (!swap.has(o.material.uuid)) {
+          const c = cloneFinish(o.material);
+          swap.set(o.material.uuid, c);
+          this.lamps[k].push(c);
+        }
+        o.material = swap.get(o.material.uuid);
+      });
     }
 
     visual.traverse((o) => {
@@ -183,7 +208,9 @@ export class Vehicle {
       this.entity.object3d.add(s); // not in the visual: far proxies keep their lights
       return s;
     };
-    this.headGlows = this.rig.lights.front.map((p) => mk(p.clone().add(_v.set(0, 0, 0.08)), 0xfff2d8, 0.34));
+    // a finished car's own lamps glow, so its halo only needs to be small
+    const head = this.rig.lamps ? 0.22 : 0.34;
+    this.headGlows = this.rig.lights.front.map((p) => mk(p.clone().add(_v.set(0, 0, 0.08)), 0xfff2d8, head));
     this.tailGlows = this.rig.lights.rear.map((p) => mk(p.clone().add(_v.set(0, 0, -0.1)), 0xff2a1a, 0.32));
   }
 
@@ -315,6 +342,13 @@ export class Vehicle {
     const facing = _f.dot(_v);
     const head = on ? THREE.MathUtils.smoothstep(facing, -0.15, 0.35) : 0;
     for (const s of this.headGlows) s.material.opacity = head * 0.8;
+    if (this.lamps) {
+      // tail lamps glow softly at night and brightly only when braking (tone mapping turns
+      // strong red orange); the third brake light is for braking only
+      lightLamps(this.lamps.head, on ? 2.4 : 0);
+      lightLamps(this.lamps.tail, this.braking ? 2.6 : on ? 0.55 : 0);
+      lightLamps(this.lamps.brake, this.braking ? 2.6 : 0);
+    }
     const tail = (this.braking ? 1 : on ? 0.45 : 0) * THREE.MathUtils.smoothstep(-facing, -0.15, 0.35);
     for (const s of this.tailGlows) {
       s.material.opacity = tail;

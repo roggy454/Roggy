@@ -89,10 +89,46 @@ export const CATALOG = [
     length: 4.3, mass: 1350, paint: '^Paint', power: 1.1,
   },
   {
-    id: 'sports-car', name: 'Sports Car (458)', type: 'vehicle', mb: 1.7, pack: true,
+    id: 'sports-car', name: 'Sports Car', type: 'vehicle', mb: 1.7, pack: true,
     src: [`${THREE_REPO}/ferrari.glb`],
     site: 'GitHub · mrdoob/three.js', author: 'vicent091036 (three.js examples)', license: 'CC-BY 4.0',
     length: 4.5, mass: 1300, paint: 'Body_Color', power: 1.35,
+    // the model ships flat colours only: real materials, textures and details (CarFinish.js)
+    finish: {
+      parts: {
+        body: 'paint', glass: 'glass', lights: 'headLamp', lights_red: 'tailLens', brakes: 'tailLamp', leds: 'amber',
+        chrome: 'chrome', metal: 'satinMetal', plastic_gray: 'blackTrim', grills: 'blackTrim', wipers: 'blackTrim', blue: 'blackTrim',
+        interior_light: 'blackout', interior_dark: 'cabin', leather: 'leather', trim: 'leatherRed', carpet: 'carpet',
+        carbon_fibre_trim: 'carbon', carbon_fibre: 'carbon', yellow_trim: 'gauge',
+        wheel: 'alloy', 'rim_*': 'alloy', centre: 'alloy', nuts: 'alloy', brake: 'disc', tire: 'tyre',
+        steering_carbon: 'carbon', steering_leather: 'leather', steering_centre: 'leather', steering_trim: 'leatherRed',
+        steering_red_lights: 'leatherRed', steering_column: 'blackout', steering_metal: 'satinMetal',
+      },
+      // brand badges and lettering, removed: [part, min x, y, z, max x, y, z] in car metres
+      // (x = the car's left, y = up, z = forward, tyres on y = 0)
+      strip: [
+        ['chrome', -0.05, 0.77, -2.04, 0.05, 0.9, -1.97], // rear emblem
+        ['chrome', -0.12, 0.93, -1.77, 0.12, 0.95, -1.72], // rear lettering
+        ['chrome', -0.04, 0.23, 2.33, 0.04, 0.34, 2.37], // front emblem
+        ['cabin', -0.04, 0.23, 2.33, 0.04, 0.34, 2.37], // ... and its backing
+        ['chrome', 0.9, 0.35, -0.83, 0.94, 0.39, -0.65], // side badges
+        ['chrome', -0.94, 0.35, -0.83, -0.9, 0.39, -0.65],
+        ['chrome', -0.53, 0.78, 0.74, -0.43, 0.8, 0.765], // dashboard lettering
+        ['gauge', 0.87, 0.68, 0.91, 0.95, 0.78, 1.02], // wing shields
+        ['gauge', -0.95, 0.68, 0.91, -0.87, 0.78, 1.02],
+        ['gauge', -0.03, 0.56, 2.21, 0.03, 0.6, 2.29], // bonnet badge
+      ],
+      // [from part, to part, box]: the high-mounted stop light; red buttons in the cabin
+      split: [
+        ['tailLamp', 'brakeLamp', -0.3, 0.9, -2.0, 0.3, 1.0, -1.9],
+        ['tailLens', 'leatherRed', -1, 0, -1, 1, 1.5, 1],
+      ],
+      plates: { text: '7KD 219', front: 0.3, rear: 0.62 },
+      // generic badges where the brand ones were: [ray origin x, y, z, direction x, y, z,
+      // width, height]. The bonnet one is a tall oval: it covers the hole under the old one.
+      badges: [[0, 1.5, 2.25, 0, -1, 0, 0.052, 0.084], [0, 0.835, -3, 0, 0, 1, 0.06]],
+      calipers: true,
+    },
   },
   {
     id: 'pickup-red', name: 'Pickup (red)', type: 'vehicle', mb: 0.1, pack: true,

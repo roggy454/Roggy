@@ -34,8 +34,10 @@ export function ensureIndexed(g) {
  *  - careful: topology-preserving collapses only, stopping at `error` (characters, car paint)
  *  - otherwise: drops tiny parts, and falls back to sloppy clustering when seams stall
  *    the careful pass (fine for small props seen from a distance)
+ *  - repair: then fix the corners whose normal ended up facing away from their face
+ *    (repairNormals; this may add vertices)
  */
-export function simplifyGeometry(geometry, ratio, error = 0.02, careful = false) {
+export function simplifyGeometry(geometry, ratio, error = 0.02, careful = false, repair = true) {
   const g = ensureIndexed(normalizeAttributes(geometry.clone()));
   const pos = g.attributes.position;
   if (pos.itemSize !== 3) return g;
@@ -57,6 +59,122 @@ export function simplifyGeometry(geometry, ratio, error = 0.02, careful = false)
   if (out.length < 3 || out.length >= indices.length) return g;
   g.setIndex(new THREE.BufferAttribute(pos.count > 65535 ? out : new Uint16Array(out), 1));
   g.clearGroups();
+  return repair ? repairNormals(g) : g;
+}
+
+/**
+ * Simplification merges vertices across hard edges, which can leave a corner with the
+ * normal of the other side of a fold: that face then shades as if seen from behind (dark
+ * patches, or mirror-bright shards on glossy paint). Corners whose normal is more than
+ * acos(minDot) off their face get a normal smoothed over the nearby faces that bend less
+ * than 60 degrees from it: in place when the whole vertex is wrong, else through a new
+ * vertex for the corners on the other side. Good corners keep their normals.
+ */
+export function repairNormals(geometry, minDot = 0) {
+  const g = ensureIndexed(geometry);
+  const pos = g.attributes.position;
+  const nor = g.attributes.normal;
+  if (!nor || Object.keys(g.morphAttributes).length) return g;
+  if (Object.values(g.attributes).some((x) => x.isInterleavedBufferAttribute)) return g;
+  const idx = g.index.array;
+  const T = idx.length / 3;
+  const fn = new Float32Array(T * 3);
+  const fa = new Float32Array(T);
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  for (let t = 0; t < T; t++) {
+    a.fromBufferAttribute(pos, idx[t * 3]);
+    b.fromBufferAttribute(pos, idx[t * 3 + 1]).sub(a);
+    c.fromBufferAttribute(pos, idx[t * 3 + 2]).sub(a);
+    b.cross(c);
+    const l = b.length();
+    fa[t] = l / 2;
+    if (l > 0) fn.set([b.x / l, b.y / l, b.z / l], t * 3);
+  }
+  const dotFN = (v, t) => nor.getX(v) * fn[t * 3] + nor.getY(v) * fn[t * 3 + 1] + nor.getZ(v) * fn[t * 3 + 2];
+  const badVerts = new Set();
+  for (let k = 0; k < idx.length; k++) {
+    const t = (k / 3) | 0;
+    if (fa[t] && dotFN(idx[k], t) < minDot) badVerts.add(idx[k]);
+  }
+  if (!badVerts.size) return g;
+  // faces around each vertex
+  const start = new Uint32Array(pos.count + 1);
+  for (let k = 0; k < idx.length; k++) start[idx[k] + 1]++;
+  for (let v = 0; v < pos.count; v++) start[v + 1] += start[v];
+  const fill = start.slice(0, pos.count);
+  const corners = new Uint32Array(idx.length);
+  for (let k = 0; k < idx.length; k++) corners[fill[idx[k]]++] = k;
+  const smooth = (v, t, out) => {
+    // area-weighted normal of the faces around v that bend less than 60 degrees from t
+    out.set(0, 0, 0);
+    for (let i = start[v]; i < start[v + 1]; i++) {
+      const f = (corners[i] / 3) | 0;
+      if (fn[f * 3] * fn[t * 3] + fn[f * 3 + 1] * fn[t * 3 + 1] + fn[f * 3 + 2] * fn[t * 3 + 2] > 0.5) {
+        out.x += fn[f * 3] * fa[f];
+        out.y += fn[f * 3 + 1] * fa[f];
+        out.z += fn[f * 3 + 2] * fa[f];
+      }
+    }
+    if (out.lengthSq() === 0) out.set(fn[t * 3], fn[t * 3 + 1], fn[t * 3 + 2]);
+    return out.normalize();
+  };
+  const extra = [];
+  const keys = new Map();
+  const out = Uint32Array.from(idx);
+  for (const v of badVerts) {
+    // all faces around v on one side: just fix v's own normal, no new vertex
+    let tMax = -1;
+    for (let i = start[v]; i < start[v + 1]; i++) {
+      const f = (corners[i] / 3) | 0;
+      if (tMax < 0 || fa[f] > fa[tMax]) tMax = f;
+    }
+    if (tMax < 0) continue;
+    smooth(v, tMax, a);
+    let fits = true;
+    for (let i = start[v]; i < start[v + 1] && fits; i++) {
+      const f = (corners[i] / 3) | 0;
+      if (fa[f] && a.x * fn[f * 3] + a.y * fn[f * 3 + 1] + a.z * fn[f * 3 + 2] < minDot) fits = false;
+    }
+    let good = 0;
+    for (let i = start[v]; i < start[v + 1]; i++) if (dotFN(v, (corners[i] / 3) | 0) >= minDot) good++;
+    if (fits && !good) {
+      nor.setXYZ(v, a.x, a.y, a.z);
+      continue;
+    }
+    // a fold or a hard edge: the corners that disagree get their own vertex per side
+    for (let i = start[v]; i < start[v + 1]; i++) {
+      const k = corners[i];
+      const t = (k / 3) | 0;
+      if (!fa[t] || dotFN(v, t) >= minDot) continue;
+      smooth(v, t, a);
+      const key = `${v}|${Math.round(a.x * 4)},${Math.round(a.y * 4)},${Math.round(a.z * 4)}`;
+      let ni = keys.get(key);
+      if (ni === undefined) {
+        ni = pos.count + extra.length;
+        keys.set(key, ni);
+        extra.push([v, a.x, a.y, a.z]);
+      }
+      out[k] = ni;
+    }
+  }
+  nor.needsUpdate = true;
+  if (!extra.length) return g;
+  const n = pos.count + extra.length;
+  for (const name of Object.keys(g.attributes)) {
+    const attr = g.attributes[name];
+    const s = attr.itemSize;
+    const arr = new attr.array.constructor(n * s);
+    arr.set(attr.array.subarray(0, pos.count * s));
+    extra.forEach(([v, nx, ny, nz], i) => {
+      const o = (pos.count + i) * s;
+      if (name === 'normal') arr.set([nx, ny, nz], o);
+      else for (let j = 0; j < s; j++) arr[o + j] = attr.array[v * s + j];
+    });
+    g.setAttribute(name, new THREE.BufferAttribute(arr, s, attr.normalized));
+  }
+  g.setIndex(new THREE.BufferAttribute(n > 65535 ? out : Uint16Array.from(out), 1));
   return g;
 }
 
@@ -70,10 +188,13 @@ export function simplifyToBudget(root, budget, { error = 0.02, careful = false, 
   if (total <= budget || !simplifierOk) return total;
   const ratio = budget / total;
   const done = new Map();
+  // leaf cards and other two-sided or see-through surfaces often have normals bent on
+  // purpose (out from a tree's crown, say): their normals are left as they are
+  const plain = (m) => [m].flat().every((x) => x && x.side !== THREE.DoubleSide && !x.alphaTest && !x.transparent);
   root.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || !o.geometry?.attributes?.position || skip?.(o)) return;
     if (o.geometry.groups.length > 1) return; // multi-material: the merge step splits these first
-    if (!done.has(o.geometry)) done.set(o.geometry, simplifyGeometry(o.geometry, ratio, error, careful));
+    if (!done.has(o.geometry)) done.set(o.geometry, simplifyGeometry(o.geometry, ratio, error, careful, plain(o.material)));
     o.geometry = done.get(o.geometry);
   });
   return triangleCount(root);

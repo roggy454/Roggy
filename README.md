@@ -62,6 +62,7 @@ Every model goes through the same pipeline when it loads:
 3. **Fit**: set its scale from catalog hints or its size, and find which way it faces.
 4. **Budget**: simplify it with meshoptimizer to a triangle budget for its type (character, vehicle or prop), then merge and de-duplicate materials so it draws in few calls.
 5. **Rig**: cars get their wheel meshes detected automatically and are fitted to a ray-cast vehicle. Characters get their animation clips mapped to idle, walk, run and so on.
+6. **Finish** (cars whose catalog entry asks for it, such as the Sports Car): real materials by part, all made by script with no image files. That means clear-coated paint, tinted glass, head and tail lamps that light up (with a separate third brake light), chrome, satin alloy wheels with brake discs and calipers, and tyres. Inside there is grained leather, carbon-fibre weave, carpet and an instrument dial. Brand badges are replaced with a generic one, and the car gets invented Port Roggy number plates.
 
 If every mirror fails, a stand-in shape is used, a notice says so, and the game keeps running.
 

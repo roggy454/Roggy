@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeByMaterial, dedupeMaterials, normalizeAttributes, ensureIndexed, simplifyGeometry } from './GeometryTools.js';
+import { finishParts, finishMerged } from './CarFinish.js';
 
 // Turns an arbitrary downloaded car model into a drivable rig:
 //  1. find wheel nodes by name (wheel/tire/tyre/rim...), cluster split tire+rim pieces
@@ -9,6 +10,7 @@ import { mergeByMaterial, dedupeMaterials, normalizeAttributes, ensureIndexed, s
 //  4. rebuild each wheel as pivot(steer about Y) > spin(about X) > align(un-steer) > meshes
 //  5. merge all body meshes per material (50-100 draw calls -> ~15)
 //  6. bake a far-distance proxy: whole car in 1-2 meshes, ~3k triangles, vertex colours
+// Catalog entries with `finish` also get real materials and details (CarFinish.js).
 
 const WHEEL_RE = /wheel|tire|tyre|(^|[^a-z])rims?([^a-z]|$)|felge|reifen/i;
 const NOT_WHEEL_RE = /steer|spare|arch|well|house|cover|fender|guard/i;
@@ -169,6 +171,8 @@ export function rigVehicle(asset) {
     cl.box.translate(shift);
     cl.center.add(shift);
   }
+  // real materials by part, while every part still has its own named mesh
+  const fin = entry.finish ? finishParts(src, entry.finish) : null;
 
   // ---- 4. rebuild wheels as pivots
   const wheels = [];
@@ -219,6 +223,7 @@ export function rigVehicle(asset) {
   // ---- 5. merge the body
   mergeByMaterial(car, (o) => o.userData.isWheelPivot);
   car.updateMatrixWorld(true);
+  const finished = fin ? finishMerged(car, fin) : null;
   const bodyBox = worldBoxExcluding(car, (o) => o.userData.isWheelPivot);
   if (bodyBox.isEmpty()) bodyBox.setFromCenterAndSize(new THREE.Vector3(0, 0.8, 0), new THREE.Vector3(1.8, 1.2, 4.4));
   const bsize = bodyBox.getSize(new THREE.Vector3());
@@ -252,7 +257,9 @@ export function rigVehicle(asset) {
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) mats.set(m.uuid, m);
   });
   const paintRe = entry.paint ? new RegExp(entry.paint, 'i') : null;
-  const paint = [...mats.values()].filter((m) => (paintRe ? paintRe.test(m.name) : PAINT_RE.test(m.name) && !NOT_PAINT_RE.test(m.name))).map((m) => m.uuid);
+  const paint = finished?.paint.length
+    ? finished.paint
+    : [...mats.values()].filter((m) => (paintRe ? paintRe.test(m.name) : PAINT_RE.test(m.name) && !NOT_PAINT_RE.test(m.name))).map((m) => m.uuid);
 
   // only big opaque parts cast shadows (a car's shadow is its silhouette; 30 small
   // parts would mean 30 extra draw calls in the shadow pass)
@@ -277,10 +284,12 @@ export function rigVehicle(asset) {
     height: bodyBox.max.y,
     paint,
     proxy,
-    lights: {
+    // glow positions: the real lamps when the finish found them, else a guess from the box
+    lights: finished?.lights || {
       front: [new THREE.Vector3(lx, lightY, bodyBox.max.z - 0.05), new THREE.Vector3(-lx, lightY, bodyBox.max.z - 0.05)],
       rear: [new THREE.Vector3(lx, lightY + 0.05, bodyBox.min.z + 0.04), new THREE.Vector3(-lx, lightY + 0.05, bodyBox.min.z + 0.04)],
     },
+    lamps: finished?.lamps || null, // uuids of lamp materials Vehicle lights per car
     mass: entry.mass || THREE.MathUtils.clamp(bsize.x * bsize.z * bsize.y * 150, 900, 4000),
   };
   asset.cache.set('rig', rig);
