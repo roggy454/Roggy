@@ -146,6 +146,9 @@ export class CharacterAnimator {
       else if (this.current) this.current.timeScale = 0;
       return;
     }
+    if (this.current && this.current.timeScale === 0 && !this.actions.idle) {
+      this.current.timeScale = 1; // was paused while standing still (model has no idle clip)
+    }
     // smooth the measured speed and switch walk/run with hysteresis: kerbs and small bumps make the
     // physics speed dip for a frame, which used to restart the clips over and over while sprinting
     this.smoothSpeed = (this.smoothSpeed ?? speed) + (speed - (this.smoothSpeed ?? speed)) * 0.15;
