@@ -118,10 +118,13 @@ export const CATALOG = [
         ['gauge', -0.95, 0.68, 0.91, -0.87, 0.78, 1.02],
         ['gauge', -0.03, 0.56, 2.21, 0.03, 0.6, 2.29], // bonnet badge
       ],
-      // [from part, to part, box]: the high-mounted stop light; red buttons in the cabin
+      // [from part, to part, box]: the high-mounted stop light; red buttons in the cabin;
+      // the inside of the exhaust tips (deeper than the trim around them), sooty black
       split: [
         ['tailLamp', 'brakeLamp', -0.3, 0.9, -2.0, 0.3, 1.0, -1.9],
         ['tailLens', 'leatherRed', -1, 0, -1, 1, 1.5, 1],
+        ['cabin', 'blackout', -0.18, 0.35, -2.003, 0.18, 0.48, -1.6],
+        ['satinMetal', 'blackout', -0.18, 0.35, -2.003, 0.18, 0.48, -1.6],
       ],
       plates: { text: '7KD 219', front: 0.3, rear: 0.62 },
       // generic badges where the brand ones were: [ray origin x, y, z, direction x, y, z,
