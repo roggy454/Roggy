@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Roggy Engine</title>
+  <meta name="description" content="Open-world browser engine that streams real 3D models from GitHub and other model sites, with real-time physics, animation and scripting." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./src/ui/styles.css" />
+</head>
+<body>
+  <canvas id="game" tabindex="0" aria-label="Game view"></canvas>
+  <div id="ui"></div>
+
+  <div id="loading" role="status" aria-live="polite">
+    <div class="ld-card">
+      <div class="ld-brand">ROGGY <span>ENGINE</span></div>
+      <p class="ld-sub">Streaming real 3D models from GitHub, Khronos, Poly Haven and more…</p>
+      <div class="ld-bar"><i id="ld-fill"></i></div>
+      <div class="ld-row"><span id="ld-stage">Starting engine</span><span id="ld-bytes"></span></div>
+      <ul id="ld-list"></ul>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
