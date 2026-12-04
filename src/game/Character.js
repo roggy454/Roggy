@@ -142,6 +142,7 @@ export class CharacterAnimator {
       return;
     }
     if (speed < 0.25) {
+      this.smoothSpeed = 0;
       if (this.actions.idle) this.play('idle');
       else if (this.current) this.current.timeScale = 0;
       return;
@@ -306,7 +307,10 @@ export class Character {
     if (ny < -20) ny = 3; // fell out of the world
     this.body.setNextKinematicTranslation({ x: t.x + mv.x, y: ny, z: t.z + mv.z });
     // actual horizontal speed (walls stop you)
-    this.speedNow = Math.hypot(mv.x, mv.z) / dt;
+    // smoothed over ~0.1 s of game time: one blocked step (kerb, ground seam, small prop) must
+    // not read as standing still, or the animation snaps to idle and restarts the run cycle
+    const raw = Math.hypot(mv.x, mv.z) / dt;
+    this.speedNow += (raw - this.speedNow) * (1 - Math.exp(-dt / 0.1));
     if (this.grounded && this.vel.y < 0) this.vel.y = -1.5;
   }
 
