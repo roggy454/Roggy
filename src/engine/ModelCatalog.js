@@ -43,7 +43,7 @@ export const CATALOG = [
     height: 1.75, forward: '+x', anims: { walk: 0 },
   },
   {
-    id: 'michelle', name: 'Michelle (dancer)', type: 'character', mb: 3.3, pack: false,
+    id: 'michelle', name: 'Michelle (dancer)', type: 'character', mb: 3.3, pack: true,
     src: [`${THREE_REPO}/Michelle.glb`],
     site: 'GitHub · mrdoob/three.js', author: 'Mixamo (three.js examples)', license: 'Mixamo — free for use in projects',
     height: 1.7, forward: '+z', anims: { dance: 0 },
@@ -159,6 +159,10 @@ export const CATALOG = [
 ];
 
 export const CATALOG_BY_ID = new Map(CATALOG.map((e) => [e.id, e]));
+
+// Default triangle budgets applied when a model loads (a catalog `budget` overrides them).
+// Shared by the runtime (Assets.finish) and the offline pack (scripts/fetch-models.mjs).
+export const LOAD_BUDGET = { character: 16000, vehicle: 60000, prop: 120000 };
 
 export const TYPE_LABELS = {
   character: 'Characters',

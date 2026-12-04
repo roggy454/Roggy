@@ -5,12 +5,10 @@ import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { CATALOG, CATALOG_BY_ID } from './ModelCatalog.js';
+import { CATALOG, CATALOG_BY_ID, LOAD_BUDGET } from './ModelCatalog.js';
 import { resolveSource, hostLabel } from './ModelSources.js';
 import { triangleCount, mergeByMaterial, simplifyToBudget, dedupeMaterials, initSimplifier, boxOf } from './GeometryTools.js';
 
-// default triangle budgets applied when a model loads (catalog entries can override)
-const LOAD_BUDGET = { character: 16000, vehicle: 60000, prop: 120000 };
 import { makeFallback } from './Fallbacks.js';
 
 const CACHE_NAME = 'roggy-models-v1';

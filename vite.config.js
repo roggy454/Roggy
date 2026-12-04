@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite';
 
-// Offline builds (npm run build:offline) bundle the model pack from public/models
-// and drop the web-font link so the page has no third-party requests at all.
-export default defineConfig(({ mode }) => ({
+// `npm run build` makes the online build: models stream from GitHub, Poly Haven and
+// other sites at runtime. `npm run build:offline` first downloads the model pack into
+// public/models (scripts/fetch-models.mjs), which Vite copies into dist/ as is.
+export default defineConfig({
   base: './',
   server: { host: true },
   build: {
@@ -10,13 +11,4 @@ export default defineConfig(({ mode }) => ({
     chunkSizeWarningLimit: 6000,
     assetsInlineLimit: 0,
   },
-  plugins: [
-    {
-      name: 'roggy-offline-html',
-      transformIndexHtml(html) {
-        if (mode !== 'offline') return html;
-        return html.replace(/\s*<link rel="preconnect"[^>]*>/g, '').replace(/\s*<link href="https:\/\/fonts\.googleapis\.com[^>]*>/g, '');
-      },
-    },
-  ],
-}));
+});
